@@ -764,4 +764,19 @@ do $$ begin
 end $$;
 reset role;
 
+-- Premiers pas : étape et mode gardés, fin du parcours, reprise depuis le profil.
+do $$
+declare d uuid := '00000000-0000-0000-0000-000000000001';
+begin
+  perform set_config('request.jwt.claim.sub', d::text, false);
+  perform onboarding_restart();
+  if (select onboarding_done_at from profiles where id = d) is not null then raise exception 'ECHEC reprise des premiers pas'; end if;
+  perform onboarding_save('push', 'driver');
+  if not (select onboarding_step = 'push' and preferred_mode = 'driver' from profiles where id = d) then raise exception 'ECHEC étape gardée'; end if;
+  perform onboarding_save('done', null, true);
+  if (select onboarding_done_at from profiles where id = d) is null then raise exception 'ECHEC fin des premiers pas'; end if;
+  begin perform onboarding_save('pirate'); raise exception 'ECHEC : étape inconnue acceptée';
+  exception when others then if sqlerrm not like 'Étape inconnue%' then raise exception 'ECHEC étape : %', sqlerrm; end if; end;
+end $$;
+
 \echo 'TOUS LES TESTS PASSENT'

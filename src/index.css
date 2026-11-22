@@ -867,3 +867,136 @@ nav button.active span { animation: tab-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 
 .chat-input .send { width: 2.4rem; height: 2.4rem; padding: 0; border-radius: 50%; font-size: 1rem; flex: none; }
 .chat-closed { margin: 0; padding: 0.8rem; text-align: center; color: var(--muted); font-size: 0.85rem; background: #fff; border-top: 1px solid var(--line); }
 @media (min-width: 640px) { .chat-sheet { width: 100%; max-width: 480px; } }
+
+/* =====================================================================
+   Charte inspirée de PaceApp : fond « plan » très léger, relief sous les boutons et les cartes,
+   liseré jaune sous la barre du haut, pastille pleine dans le menu du bas.
+   ===================================================================== */
+:root { --marking-deep: #c98f00; --plan: rgb(23 37 45 / 0.045); }
+.app, .auth, .picker, .onb {
+  background-image: linear-gradient(var(--plan) 1px, transparent 1px), linear-gradient(90deg, var(--plan) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-attachment: fixed;
+}
+.primary { box-shadow: 0 2px 0 color-mix(in srgb, var(--brand-dark) 80%, #000), 0 8px 16px -10px color-mix(in srgb, var(--brand) 80%, transparent); }
+.primary:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 color-mix(in srgb, var(--brand-dark) 80%, #000); }
+.primary:disabled { box-shadow: none; }
+.card { box-shadow: 0 1px 0 var(--line), 0 18px 30px -24px rgb(13 31 42 / 0.4); }
+header { box-shadow: 0 3px 0 var(--marking), 0 12px 22px -14px rgb(13 31 42 / 0.5); }
+.page-title { font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif; font-weight: 700; letter-spacing: 0.005em; }
+.nav-ink i { background: var(--brand); box-shadow: 0 2px 0 color-mix(in srgb, var(--brand-dark) 75%, #000); }
+nav button.active { color: var(--brand); }
+.chip.on { background: var(--brand); color: #fff; border-color: transparent; box-shadow: 0 2px 0 color-mix(in srgb, var(--brand-dark) 75%, #000); }
+
+/* ---------- Premiers pas ---------- */
+.onb { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100dvh; background-color: var(--bg); overflow: hidden; color: var(--ink); }
+.onb-glow { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(18rem 18rem at 50% -4rem, color-mix(in srgb, var(--brand) 22%, transparent), transparent 70%), radial-gradient(16rem 16rem at 100% 100%, color-mix(in srgb, var(--marking) 18%, transparent), transparent 70%); }
+.onb-top { position: relative; display: flex; align-items: center; gap: 0.6rem; width: 100%; max-width: 30rem; margin: 0 auto; padding: max(env(safe-area-inset-top), 0.7rem) 0.9rem 0.3rem; }
+.onb-back, .onb-skip { background: none; box-shadow: none; padding: 0.35rem 0.45rem; color: var(--muted); font-weight: 700; font-size: 0.85rem; }
+.onb-back { font-size: 1.1rem; }
+.onb-progress { flex: 1; display: flex; gap: 0.3rem; }
+.onb-progress i { flex: 1; height: 0.32rem; border-radius: 99px; background: rgb(23 37 45 / 0.1); transition: background-color 0.3s ease, box-shadow 0.3s ease; }
+.onb-progress i.on { background: var(--marking); box-shadow: 0 1px 0 var(--marking-deep); }
+.onb-step { position: relative; flex: 1; overflow-y: auto; width: 100%; max-width: 30rem; margin: 0 auto; padding: 1rem 1.2rem 0.5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.7rem; }
+.onb-step.enter-right { animation: page-from-right 0.5s; transform-origin: right center; }
+.onb-step.enter-left { animation: page-from-left 0.5s; transform-origin: left center; }
+.onb-item { animation: onb-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(0.1s + var(--i, 0) * 0.07s); }
+@keyframes onb-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.onb-title { margin: 0; font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif; font-weight: 700; font-size: 2rem; line-height: 1.02; letter-spacing: 0.005em; }
+.onb-sub { margin: 0; max-width: 23rem; color: var(--muted); font-size: 0.92rem; line-height: 1.45; }
+.onb-foot { position: relative; width: 100%; max-width: 30rem; margin: 0 auto; padding: 0.6rem 1.2rem calc(0.9rem + env(safe-area-inset-bottom)); display: grid; gap: 0.35rem; justify-items: center; }
+.onb-foot .big { width: 100%; }
+.onb-foot .link { font-weight: 700; color: var(--muted); padding: 0.4rem; }
+
+.onb-logo { width: 5.5rem; height: 5.5rem; border-radius: 1.4rem; box-shadow: 0 3px 0 rgb(13 31 42 / 0.25), 0 22px 34px -16px rgb(13 31 42 / 0.55); animation: onb-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both, onb-float 4s ease-in-out 0.6s infinite; }
+@keyframes onb-float { 50% { transform: translateY(-5px) rotate(-2deg); } }
+.onb-how { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.45rem; width: 100%; text-align: left; }
+.onb-how li { display: flex; align-items: center; gap: 0.65rem; background: #fff; border-radius: 14px; padding: 0.55rem 0.7rem; box-shadow: 0 1px 0 var(--line), 0 14px 24px -20px rgb(13 31 42 / 0.45); }
+.onb-how-icon { flex: none; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 0.7rem; background: var(--brand-soft); font-size: 1.15rem; }
+.onb-how b { display: block; font-size: 0.9rem; }
+.onb-how small { color: var(--muted); font-size: 0.78rem; }
+
+.onb-picks { display: grid; gap: 0.6rem; width: 100%; margin-top: 0.4rem; }
+.onb-pick { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'icon title' 'icon sub'; align-items: center; column-gap: 0.8rem; text-align: left; background: #fff; border: 2px solid transparent; border-radius: 18px; padding: 0.85rem 0.95rem; box-shadow: 0 2px 0 var(--line), 0 18px 30px -24px rgb(13 31 42 / 0.45); transition: border-color 0.15s ease, transform 0.15s ease; }
+.onb-pick.on { border-color: var(--brand); transform: translateY(-1px); box-shadow: 0 2px 0 var(--brand), 0 18px 30px -20px color-mix(in srgb, var(--brand) 60%, transparent); }
+.onb-pick-icon { grid-area: icon; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 0.9rem; background: var(--brand-soft); font-size: 1.6rem; }
+.onb-pick b { grid-area: title; font-size: 1.1rem; font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif; }
+.onb-pick small { grid-area: sub; color: var(--muted); font-size: 0.8rem; }
+.onb-pick-check { position: absolute; top: 0.6rem; right: 0.7rem; display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--brand); color: #fff; font-size: 0.8rem; font-weight: 800; animation: tab-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* Écran d'accueil du téléphone : l'icône CovoitGo saute parmi les autres. */
+.onb-home { display: grid; grid-template-columns: repeat(4, 2.6rem); gap: 0.6rem; justify-items: center; padding: 0.9rem 1rem 1.3rem; border-radius: 22px; background: linear-gradient(160deg, var(--asphalt), color-mix(in srgb, var(--asphalt) 70%, var(--brand))); box-shadow: 0 3px 0 #0b141a, 0 24px 36px -20px rgb(13 31 42 / 0.6); position: relative; }
+.onb-home i { width: 2.6rem; height: 2.6rem; border-radius: 0.75rem; background: rgb(255 255 255 / 0.14); }
+.onb-home img { width: 2.6rem; height: 2.6rem; border-radius: 0.75rem; animation: onb-hop 1.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.6s infinite; box-shadow: 0 0 0 3px var(--marking); }
+.onb-home span { position: absolute; bottom: 0.3rem; left: 50%; transform: translateX(10%); color: #fff; font-size: 0.62rem; font-weight: 700; }
+@keyframes onb-hop { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(-7px) scale(1.06); } 82% { transform: translateY(0) scale(0.97); } }
+
+/* Aperçu d'une notification, penché comme sur PaceApp. */
+.onb-notif { display: flex; align-items: center; gap: 0.6rem; width: min(20rem, 100%); padding: 0.6rem 0.85rem 0.6rem 0.6rem; border-radius: 16px; background: var(--asphalt); color: #fff; text-align: left; transform: rotate(-2deg); box-shadow: 0 2px 0 #0b141a, 0 28px 40px -18px rgb(13 31 42 / 0.6); }
+.onb-notif img { flex: none; width: 2.4rem; height: 2.4rem; border-radius: 0.7rem; box-shadow: 0 0 0 2px var(--marking); }
+.onb-notif small { display: block; font-size: 0.68rem; font-weight: 600; opacity: 0.7; }
+.onb-notif b { display: block; font-size: 0.85rem; }
+
+/* Petite carte « route » avec ta position qui pulse. */
+.onb-map { position: relative; width: min(16rem, 100%); height: 7.5rem; border-radius: 18px; background: #e8efe9; overflow: hidden; box-shadow: 0 2px 0 var(--line), 0 22px 32px -22px rgb(13 31 42 / 0.5); }
+.onb-map .road { position: absolute; left: -10%; right: -10%; top: 46%; height: 0.9rem; background: var(--asphalt); transform: rotate(-12deg); }
+.onb-map .road::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--marking); }
+.onb-map .road.two { top: 10%; left: 58%; right: auto; width: 0.9rem; height: 140%; transform: rotate(18deg); }
+.onb-map .road.two::after { top: 0; bottom: 0; left: 50%; right: auto; border-top: 0; border-left: 2px dashed var(--marking); }
+.onb-map .me { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 0.18rem 0.5rem; border-radius: 99px; background: var(--brand); color: #fff; font-size: 0.7rem; font-weight: 800; box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand) 55%, transparent); animation: onb-ping 1.8s ease-out infinite; }
+@keyframes onb-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand) 55%, transparent); } 100% { box-shadow: 0 0 0 1.4rem transparent; } }
+
+.onb-car { font-size: 3.2rem; line-height: 1; filter: drop-shadow(0 10px 12px rgb(13 31 42 / 0.25)); }
+.onb-form { display: grid; gap: 0.45rem; width: 100%; }
+.onb-form input { width: 100%; }
+.onb-actions { display: grid; gap: 0.5rem; width: 100%; justify-items: center; }
+.onb-actions .big { width: 100%; }
+.onb-ok { margin: 0; width: 100%; padding: 0.6rem 0.8rem; border-radius: 12px; background: var(--brand-soft); color: var(--brand-dark); font-weight: 700; font-size: 0.88rem; }
+.onb-warn { margin: 0; width: 100%; padding: 0.6rem 0.8rem; border-radius: 12px; background: #fff; border: 1px solid var(--line); color: var(--muted); font-size: 0.82rem; line-height: 1.4; }
+.onb-mail { font-size: 0.78rem; padding: 0.4rem 0.75rem; }
+
+.onb-stamp { display: grid; place-items: center; width: 4.6rem; height: 4.6rem; border-radius: 50%; background: var(--brand); color: #fff; font-size: 2.2rem; font-weight: 800; box-shadow: 0 3px 0 color-mix(in srgb, var(--brand-dark) 75%, #000), 0 0 0 0.45rem var(--brand-soft); animation: onb-rise 0.42s both, tab-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s; }
+.onb-recap { list-style: none; margin: 0.3rem 0 0; padding: 0; width: 100%; display: grid; gap: 0.35rem; text-align: left; }
+.onb-recap li { display: flex; align-items: center; gap: 0.55rem; background: #fff; border-radius: 12px; padding: 0.5rem 0.7rem; font-size: 0.88rem; box-shadow: 0 1px 0 var(--line); }
+.onb-recap li span:nth-child(2) { flex: 1; }
+.onb-recap-dot { display: grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--line); color: var(--muted); font-weight: 800; font-size: 0.75rem; flex: none; }
+.onb-recap li.ok .onb-recap-dot { background: var(--brand); color: #fff; }
+.onb-recap .link { font-weight: 700; font-size: 0.82rem; }
+
+/* ---------- Installation ---------- */
+.install-box { display: grid; gap: 0.5rem; width: 100%; justify-items: center; }
+.install-box.ok strong { color: var(--brand-dark); }
+.install-box .big { width: 100%; }
+.install-note, .install-after { margin: 0; color: var(--muted); font-size: 0.8rem; line-height: 1.4; text-align: center; }
+.install-steps { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 0.4rem; counter-reset: step; text-align: left; }
+.install-steps li { display: flex; align-items: center; gap: 0.6rem; background: #fff; border-radius: 13px; padding: 0.5rem 0.65rem; font-size: 0.86rem; line-height: 1.3; box-shadow: 0 1px 0 var(--line), 0 12px 22px -20px rgb(13 31 42 / 0.45); counter-increment: step; }
+.install-steps li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--marking); color: var(--asphalt); font-size: 0.72rem; font-weight: 800; box-shadow: 0 1px 0 var(--marking-deep); }
+.step-icon { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 0.6rem; background: var(--bg); color: var(--ink); font-size: 1rem; }
+.step-icon.blue { color: #0a84ff; }
+.step-icon.brand { background: var(--brand); color: #fff; font-weight: 800; }
+.install-sheet { display: grid; gap: 0.6rem; }
+.install-cta { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; background: #fff; border-radius: 16px; padding: 0.55rem 0.7rem; box-shadow: 0 2px 0 var(--line), 0 16px 26px -22px rgb(13 31 42 / 0.5); }
+.install-cta img { width: 2.4rem; height: 2.4rem; border-radius: 0.7rem; flex: none; }
+.install-cta span:nth-child(2) { flex: 1; display: grid; }
+.install-cta b { font-size: 0.88rem; }
+.install-cta small { color: var(--muted); font-size: 0.74rem; }
+.install-cta > span:last-child { color: var(--muted); font-size: 1.3rem; }
+
+/* ---------- Carte « Termine ta configuration » ---------- */
+.setup { gap: 0.35rem; border-left: 4px solid var(--marking); }
+.setup-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.setup-head strong { font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif; font-size: 1.02rem; }
+.setup-head .link { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+.setup-row { display: flex; align-items: center; gap: 0.55rem; padding: 0.3rem 0; border-top: 1px solid var(--line); }
+.setup-icon { flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 0.6rem; background: var(--bg); }
+.setup-label { flex: 1; font-size: 0.86rem; font-weight: 600; }
+.replay { justify-self: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .onb-logo, .onb-home img, .onb-map .me { animation: none; }
+}
+.nav-ink i { top: 0.28rem; height: 1.9rem; }
+.onb-map .me { animation: none; box-shadow: 0 2px 0 color-mix(in srgb, var(--brand-dark) 75%, #000); z-index: 1; }
+.onb-map .me::before { content: ''; position: absolute; left: 50%; top: 50%; width: 2.6rem; height: 2.6rem; margin: -1.3rem 0 0 -1.3rem; border-radius: 50%; background: color-mix(in srgb, var(--brand) 35%, transparent); z-index: -1; animation: onb-ping2 1.8s ease-out infinite; }
+@keyframes onb-ping2 { from { transform: scale(0.4); opacity: 0.9; } to { transform: scale(1.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .onb-map .me::before { animation: none; opacity: 0; } }

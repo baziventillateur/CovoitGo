@@ -13,7 +13,7 @@ import { playSound, setSoundsEnabled, soundsEnabled, unlockSounds } from './soun
 
 type Badge = { code: string; label: string; description: string; trips_required: number };
 
-export function Profile({ uid, notify, mode, onSwitchMode }: { uid: string; notify: Notify; mode: Mode; onSwitchMode: () => void }) {
+export function Profile({ uid, notify, mode, onSwitchMode, onReplay }: { uid: string; notify: Notify; mode: Mode; onSwitchMode: () => void; onReplay: () => void }) {
   const [name, setName] = useState('');
   const [showMoney, setShowMoney] = useState(false);
   const [detour, setDetour] = useState(15);
@@ -307,6 +307,9 @@ export function Profile({ uid, notify, mode, onSwitchMode }: { uid: string; noti
         <span>›</span>
       </a>
 
+      <button className="ghost small replay" onClick={onReplay}>
+        👋 Revoir les premiers pas
+      </button>
       <button className="ghost big" onClick={() => supabase.auth.signOut()}>
         Se déconnecter
       </button>

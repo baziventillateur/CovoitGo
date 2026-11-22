@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react';
+import { useInstall } from './install';
+import { InstallGuide } from './InstallGuide';
 import { supabase } from './supabase';
 import { SUPPORT_URL } from './Assistance';
 
@@ -6,6 +8,8 @@ type Step = 'in' | 'up' | 'forgot' | 'code';
 
 // Connexion classique par e-mail et mot de passe ; en secours, un code reçu par e-mail.
 export function Auth() {
+  const { mode: installMode } = useInstall();
+  const [guide, setGuide] = useState(false);
   const [step, setStep] = useState<Step>('in');
   const [codeFor, setCodeFor] = useState<'signup' | 'email'>('email');
   const [email, setEmail] = useState('');
@@ -150,6 +154,29 @@ export function Auth() {
         <button className="link" onClick={() => go('in')}>
           Retour à la connexion
         </button>
+      )}
+      {installMode !== 'hidden' && (
+        <button className="install-cta" onClick={() => setGuide(true)}>
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" />
+          <span>
+            <b>Installer l’appli sur ton téléphone</b>
+            <small>Plein écran, notifications, ouverture en un geste</small>
+          </span>
+          <span aria-hidden="true">›</span>
+        </button>
+      )}
+      {guide && (
+        <div className="sheet-backdrop" onClick={() => setGuide(false)}>
+          <div className="sheet install-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <h2>Installer CovoitGo</h2>
+              <button className="ghost small" onClick={() => setGuide(false)}>
+                Fermer
+              </button>
+            </div>
+            <InstallGuide />
+          </div>
+        </div>
       )}
       <a className="link" href={SUPPORT_URL} target="_blank" rel="noopener">
         Un souci pour te connecter ? Contacter le support

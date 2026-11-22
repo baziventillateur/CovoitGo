@@ -295,6 +295,10 @@ export const api = {
     rpc<void>('set_vehicle', { p_model: model, p_color: color, p_plate: plate }),
   markRead: () => rpc<void>('mark_notifications_read'),
   setEmailEnabled: (on: boolean) => rpc<void>('set_email_enabled', { p_enabled: on }),
+  // Premiers pas : étape atteinte et mode choisi, gardés côté serveur (reprise après installation).
+  onboardingSave: (step: string | null, mode: Mode | null = null, done = false) =>
+    rpc<void>('onboarding_save', { p_step: step, p_mode: mode, p_done: done }),
+  onboardingRestart: () => rpc<void>('onboarding_restart'),
   claim: (matchId: string, category: string, message: string) =>
     rpc<void>('submit_claim', { p_match_id: matchId, p_category: category, p_message: message }),
   review: (matchId: string, rating: number, comment: string) =>

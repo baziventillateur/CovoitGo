@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
+import './install';
 import App from './App';
 import { setRegistration } from './pwa';
 import '@fontsource/barlow/400.css';

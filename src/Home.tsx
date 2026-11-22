@@ -9,6 +9,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { Assistance } from './Assistance';
 import { Wallet } from './Wallet';
 import { Chat } from './Chat';
+import { SetupCard } from './SetupCard';
 import { supabase } from './supabase';
 import { busyListings, dayLabel, groupOffers, listingOf, shownIds } from './offers';
 
@@ -353,6 +354,8 @@ export function Home({ mode, uid, meName, refreshKey, notify, celebrate, onChang
     <>
       <h2 className="page-title">Accueil</h2>
       {!loaded && <p className="muted center">Chargement…</p>}
+
+      {loaded && <SetupCard notify={notify} />}
 
       {driver && debt?.blocked && (
         <div className="debt-banner">

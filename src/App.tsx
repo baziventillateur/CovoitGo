@@ -13,6 +13,7 @@ import { Notifications } from './Notifications';
 import { Unsubscribe } from './Unsubscribe';
 import { ConfirmDialog } from './ConfirmDialog';
 import { enablePush, pushEnabled, pushSupported } from './push';
+import { Onboarding } from './Onboarding';
 import { haptic } from './feedback';
 import { playSound, soundFor, unlockSounds } from './sounds';
 
@@ -58,10 +59,11 @@ export default function App() {
   const swipe = useRef<{ x: number; y: number; t: number; dx: number; on: boolean; off: boolean } | null>(null);
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
   const [meName, setMeName] = useState('');
+  // Premiers pas : étape atteinte, fin du parcours et mode choisi (gardés côté serveur).
+  const [onb, setOnb] = useState<{ step: string | null; done: boolean; mode: Mode | null } | null>(null);
   const [stamp, setStamp] = useState<{ text: string; emoji: string } | null>(null);
   const [askSwitch, setAskSwitch] = useState<Mode | null>(null);
   const [flipTo, setFlipTo] = useState<Mode | null>(null);
-  const [askPush, setAskPush] = useState(false);
   const lastNotifId = useRef(0);
   const uid = session?.user.id;
 
@@ -159,6 +161,11 @@ export default function App() {
     } catch {
       /* stockage indisponible : le choix vaut pour cette session */
     }
+    // Gardé côté serveur aussi : l'appli installée (sur iPhone, sans la mémoire du navigateur) le retrouve.
+    if (onb && onb.mode !== m) {
+      setOnb({ ...onb, mode: m });
+      api.onboardingSave(null, m).catch(() => {});
+    }
   }
 
   useEffect(() => {
@@ -231,7 +238,19 @@ export default function App() {
     if (!uid) return;
     lastNotifId.current = 0;
     loadNotifs();
-    supabase.from('profiles').select('display_name').eq('id', uid).single().then(({ data }) => setMeName(data?.display_name ?? ''));
+    setOnb(null);
+    supabase
+      .from('profiles')
+      .select('display_name,onboarding_step,onboarding_done_at,preferred_mode')
+      .eq('id', uid)
+      .single()
+      .then(({ data }) => {
+        setMeName(data?.display_name ?? '');
+        const preferred = data?.preferred_mode === 'driver' || data?.preferred_mode === 'passenger' ? (data.preferred_mode as Mode) : null;
+        setOnb({ step: data?.onboarding_step ?? null, done: !!data?.onboarding_done_at || !data, mode: preferred });
+        // Nouvel appareil (ou appli installée) : le mode choisi est retrouvé sans le redemander.
+        if (preferred && !savedMode()) setModeState(preferred);
+      });
     // Après une connexion par code (mot de passe oublié), on invite à en choisir un nouveau.
     try {
       if (sessionStorage.getItem('covoitgo-nouveau-mdp')) {
@@ -257,26 +276,44 @@ export default function App() {
   }, [uid, loadNotifs, notify]);
 
   const unsubscribe = new URLSearchParams(window.location.search).get('unsubscribe');
-  // Notifications sur le téléphone : proposées dès la connexion (le navigateur exige un geste pour les autoriser).
-  // Déjà autorisées sur ce téléphone : l'abonnement est refait sans rien demander.
+  // Notifications déjà autorisées sur ce téléphone : l'abonnement est refait sans rien demander.
+  // (La demande elle-même se fait pendant les premiers pas, ou depuis la carte de l'Accueil.)
   useEffect(() => {
-    if (!uid || !mode || !pushSupported()) return;
-    let cancelled = false;
-    (async () => {
-      if (await pushEnabled()) return;
-      if (Notification.permission === 'granted') return void enablePush().catch(() => {});
-      if (Notification.permission === 'denied') return;
-      const last = Number(localStorage.getItem('covoitgo-push-demande') ?? 0);
-      if (!cancelled && Date.now() - last > 3 * 86400_000) setAskPush(true);
-    })().catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [uid, mode]);
+    if (!uid || !pushSupported()) return;
+    pushEnabled()
+      .then((on) => {
+        if (!on && Notification.permission === 'granted') enablePush().catch(() => {});
+      })
+      .catch(() => {});
+  }, [uid]);
 
   if (unsubscribe) return <Unsubscribe token={unsubscribe} />;
   if (!ready) return <p className="muted center pad">Chargement…</p>;
   if (!session || !uid) return <Auth />;
+  if (!onb) return <p className="muted center pad">Chargement…</p>;
+  if (!onb.done) {
+    return (
+      <Onboarding
+        name={meName}
+        initialStep={onb.step}
+        initialMode={mode ?? onb.mode}
+        onFinish={(m, publish) => {
+          setOnb({ step: 'done', done: true, mode: m });
+          setModeState(m);
+          try {
+            localStorage.setItem('covoitgo-mode', m);
+          } catch {
+            /* stockage indisponible */
+          }
+          setEnter(null);
+          if (publish) {
+            setPublishNow(true);
+            setTab('offers');
+          } else setTab('home');
+        }}
+      />
+    );
+  }
 
   if (!mode) {
     return (
@@ -368,7 +405,18 @@ export default function App() {
         )}
         {tab === 'history' && <History mode={mode} refreshKey={refreshKey} notify={notify} />}
         {tab === 'profile' && (
-          <Profile uid={uid} notify={notify} mode={mode} onSwitchMode={() => setAskSwitch(mode === 'driver' ? 'passenger' : 'driver')} />
+          <Profile
+            uid={uid}
+            notify={notify}
+            mode={mode}
+            onSwitchMode={() => setAskSwitch(mode === 'driver' ? 'passenger' : 'driver')}
+            onReplay={() =>
+              api
+                .onboardingRestart()
+                .then(() => setOnb((o) => (o ? { ...o, step: 'welcome', done: false } : o)))
+                .catch((e) => notify((e as Error).message, 'err'))
+            }
+          />
         )}
       </main>
 
@@ -405,25 +453,6 @@ export default function App() {
         />
       )}
       {toast && <div className={`toast ${toast.kind}`}>{toast.text}</div>}
-      {askPush && !askSwitch && (
-        <ConfirmDialog
-          calm
-          emoji="🔔"
-          text="Activer les notifications ? Tu es prévenu tout de suite quand quelqu’un te propose un trajet, l’accepte ou arrive, même appli fermée."
-          yes="Activer les notifications"
-          no="Plus tard"
-          onYes={() => {
-            setAskPush(false);
-            enablePush()
-              .then(() => notify('Notifications activées'))
-              .catch((e) => notify((e as Error).message, 'err'));
-          }}
-          onNo={() => {
-            localStorage.setItem('covoitgo-push-demande', String(Date.now()));
-            setAskPush(false);
-          }}
-        />
-      )}
       {askSwitch && (
         <ConfirmDialog
           calm
