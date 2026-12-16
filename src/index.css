@@ -1278,3 +1278,5 @@ nav button.active { color: var(--brand); }
 .notif.g1 { top: 0.5rem; }
 .notif.g2 { top: 1rem; }
 .notif-stack { height: 4.75rem; }
+.notif-logo { flex: none; width: 2.3rem; height: 2.3rem; border-radius: 0.6rem; box-shadow: 0 1px 2px rgb(13 31 42 / 0.25); }
+.notif-app { font-size: 0.76rem; }

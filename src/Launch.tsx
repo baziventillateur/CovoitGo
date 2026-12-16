@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { supabase } from './supabase';
-import { and, launchPublic, launchZonePublic, referral, savePending, type City, type LaunchPublic, type Role, type ZoneHint } from './launch';
+import { and, euros0, launchPublic, launchZonePublic, referral, savePending, type City, type LaunchPublic, type Role, type ZoneHint } from './launch';
 import { CityPicker, NotifPreview, RolePicker } from './LaunchParts';
 import { useInstall } from './install';
 import { InstallGuide } from './InstallGuide';
@@ -205,7 +205,7 @@ export function Launch({ onLogin }: { onLogin: () => void }) {
             : 'En service · ouverture quartier par quartier'}
         </span>
         <h1>Le covoiturage du quotidien, entre voisins.</h1>
-        <p>On ouvre quartier par quartier : réserve ta place dans le tien 👇</p>
+        <p>Ceux qui font ta route, à ton heure, frais partagés. On ouvre quartier par quartier : réserve ta place 👇</p>
         <NotifPreview />
         {big && (
           <div className="launch-stats">
@@ -279,7 +279,7 @@ export function Launch({ onLogin }: { onLogin: () => void }) {
         <ul className="how-more">
           <li>🏘️ Ton quartier ouvre dès qu’il y a assez de conducteurs et de passagers sur les mêmes routes.</li>
           <li>🤝 On te met en relation avec ceux qui font ton trajet, à ton heure.</li>
-          <li>🎁 {stats?.goal ?? 3} proches inscrits avec ton lien : ta première course est offerte.</li>
+          <li>🎁 {stats?.goal ?? 3} proches inscrits avec ton lien : ta première course est offerte, jusqu’à {euros0(stats?.reward_cap ?? 1500)} (payée par carte).</li>
         </ul>
       )}
 

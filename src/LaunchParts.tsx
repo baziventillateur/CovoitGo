@@ -314,10 +314,10 @@ export function Searching({ zone, info, onDone }: { zone: string; info: SearchIn
 // Aperçu de l'appli sur la page d'arrivée : les notifications qu'on reçoit, l'une après l'autre,
 // empilées comme sur un écran de téléphone. Exemples d'illustration (pas de vraies personnes).
 const PREVIEW: [string, string, string][] = [
-  ['🙋', 'Nouveau passager sur ta route', 'Sarah · Argenteuil → Beauchamp · 7h40 · 4 €'],
+  ['🚗', 'Karim te propose une place', 'Argenteuil → Beauchamp · 7h40 · 4,55\u00a0€'],
   ['✅', 'Trajet confirmé', 'Karim passe te prendre à 7h42, devant la gare'],
-  ['💬', 'Karim', 'J’arrive dans 3 min, voiture grise 👋'],
-  ['🎁', 'Course offerte', '3 amis inscrits : ta prochaine course est pour nous'],
+  ['💬', 'Karim', 'J’arrive dans 3\u00a0min, voiture grise 👋'],
+  ['🎁', 'Course offerte débloquée', '3 amis inscrits : jusqu’à 15\u00a0€ offerts sur ta prochaine course'],
 ];
 
 export function NotifPreview() {
@@ -337,12 +337,14 @@ export function NotifPreview() {
         <span className="notif ghost g2" />
         <span className="notif ghost g1" />
         <div className="notif" key={i}>
-          <span className="notif-icon">{icon}</span>
+          <img className="notif-logo" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" />
           <span className="notif-text">
             <span className="notif-app">
               CovoitGo <i>maintenant</i>
             </span>
-            <b>{title}</b>
+            <b>
+              {icon} {title}
+            </b>
             <small>{body}</small>
           </span>
         </div>
