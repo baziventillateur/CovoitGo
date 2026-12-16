@@ -1,114 +1,66 @@
-// Envoi des e-mails CovoitGo (trajet confirmé, trajet terminé) et désabonnement.
+// Envoi des e-mails CovoitGo (lancement, trajet confirmé, trajet terminé), désabonnement,
+// et crochet « Send Email » de Supabase Auth pour les codes de connexion (voir auth.ts).
 // Appelée par la base avec { notification_id } ; relit toutes les données elle-même.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { handleAuthHook } from './auth.ts';
+import { accessMail, acceptedMail, completedMail, type Mail, type Trip, waitlistMail } from './emails.ts';
+import { APP_URL, plain } from './mail.ts';
 
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
-const APP_URL = 'https://covoitgo.paceapp.fr/';
 const SELF_URL = `${Deno.env.get('SUPABASE_URL')}/functions/v1/send-email`;
-const FROM = 'CovoitGo <covoitgo@paceapp.fr>';
+const FROM = 'Samy de CovoitGo <covoitgo@paceapp.fr>';
 const REPLY_TO = 'contact@paceapp.fr';
-const FOOTER_EMAIL = 'covoitgo@paceapp.fr';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const esc = (s: unknown) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-
-const when = (iso: string) =>
-  new Intl.DateTimeFormat('fr-FR', {
-    timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
-  }).format(new Date(iso));
+// « jeudi 17 décembre à 7 h 40 »
+function when(iso: string) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit',
+  }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${p.weekday} ${p.day} ${p.month} à ${Number(p.hour)}\u00a0h\u00a0${p.minute}`;
+}
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type' };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
-function layout(o: {
-  preview: string; title: string; intro: string; rows: [string, string][]; cta: string; note: string; unsub: string;
-  href?: string; reason?: string;
-}) {
-  const rows = o.rows
-    .map(
-      ([k, v]) =>
-        `<tr><td style="padding:6px 0;color:#64748b;font-size:14px;width:38%;vertical-align:top">${esc(k)}</td>` +
-        `<td style="padding:6px 0;color:#0f172a;font-size:14px;font-weight:600">${esc(v)}</td></tr>`,
-    )
-    .join('');
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif">
-<div style="display:none;max-height:0;overflow:hidden">${esc(o.preview)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:#0f766e;padding:18px 24px;color:#ffffff;font-size:20px;font-weight:bold">CovoitGo</td></tr>
-<tr><td style="padding:24px">
-<h1 style="margin:0 0 8px;font-size:20px;color:#0f172a">${esc(o.title)}</h1>
-<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#334155">${esc(o.intro)}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border-radius:12px;padding:8px 16px">${rows}</table>
-<p style="margin:20px 0 8px;text-align:center"><a href="${esc(o.href ?? APP_URL)}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 22px;border-radius:10px">${esc(o.cta)}</a></p>
-<p style="margin:12px 0 0;font-size:13px;line-height:1.5;color:#64748b;text-align:center">${esc(o.note)}</p>
-</td></tr>
-<tr><td style="padding:16px 24px;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.6;color:#94a3b8;text-align:center">
-${esc(o.reason ?? "Tu reçois cet e-mail parce que tu as un compte CovoitGo et qu'un de tes trajets a évolué.")}<br>
-CovoitGo, un service PaceApp · <a href="mailto:${FOOTER_EMAIL}" style="color:#94a3b8">${FOOTER_EMAIL}</a><br>
-<a href="${o.unsub}" style="color:#94a3b8;text-decoration:underline">Ne plus recevoir ces e-mails</a>
-</td></tr></table></td></tr></table></body></html>`;
+// Envoi via Resend, en HTML et en texte, avec désabonnement en un clic (messageries).
+// Le lien du message ouvre l'appli (qui demande confirmation) ; l'en-tête sert au désabonnement en un clic.
+async function deliver(to: string, m: Mail, token: string, key: string): Promise<boolean> {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': key },
+    body: JSON.stringify({
+      from: FROM, to: [to], reply_to: REPLY_TO, subject: m.subject, html: m.html, text: plain(m.html),
+      headers: { 'List-Unsubscribe': `<${SELF_URL}?unsubscribe=${token}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    }),
+  });
+  if (!res.ok) console.error('resend', res.status, await res.text());
+  return res.ok;
 }
 
-const euros = (c: number) => (c / 100).toFixed(2).replace('.', ',').replace(',00', '') + ' €';
-
-// Lancement quartier par quartier : place réservée (rang + lien d'invitation), puis quartier ouvert.
-async function sendLaunch(kind: string, userId: string, to: string, unsub: string): Promise<string> {
+// Lancement quartier par quartier : place réservée (rang, jauge, lien d'invitation), puis quartier ouvert.
+async function sendLaunch(id: number, kind: string, userId: string, to: string, token: string): Promise<string> {
+  const unsub = `${APP_URL}?unsubscribe=${token}`;
   const [{ data: me }, { data: l }] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('id', userId).single(),
     supabase.rpc('launch_for_email', { p_user: userId }),
   ]);
-  const name = me?.display_name ?? '';
-  const zone = l?.zone?.name as string | undefined;
-  const reason = 'Tu reçois cet e-mail parce que tu t’es inscrit sur CovoitGo.';
-  let subject: string;
-  let html: string;
-  if (kind === 'waitlist') {
-    const link = `${APP_URL}?p=${encodeURIComponent(l?.code ?? '')}`;
-    const rows: [string, string][] = [];
-    if (zone) rows.push(['Ton quartier', zone]);
-    if (l?.rank) rows.push(['Ta place', `n° ${l.rank} dans la file`]);
-    if (l?.zone) rows.push(['Inscrits près de chez toi', `${l.zone.count} sur ${l.zone.goal} pour ouvrir`]);
-    rows.push(['Ton lien d’invitation', link]);
-    subject = zone ? `Ta place est réservée à ${zone}` : 'Ta place est réservée';
-    html = layout({
-      preview: 'CovoitGo fonctionne quartier par quartier : on te prévient dès que le tien ouvre.',
-      title: `C’est noté${name ? `, ${name}` : ''} !`,
-      intro: `CovoitGo fonctionne déjà, quartier par quartier. Ta place est réservée${zone ? ` à ${zone}` : ''} : on t’écrit dès que ton quartier ouvre.`,
-      rows,
-      cta: 'Inviter mes proches',
-      href: link,
-      note: `Invite ${l?.goal ?? 3} proches avec ton lien : ta première course est offerte (jusqu’à ${euros(l?.reward_cap ?? 1500)}), et chaque inscrit te fait passer devant.`,
-      unsub,
-      reason,
-    });
-  } else {
-    subject = zone ? `C’est ouvert à ${zone} !` : 'Ton accès CovoitGo est prêt';
-    html = layout({
-      preview: 'Ton accès CovoitGo est prêt : publie ton premier trajet.',
-      title: `Bienvenue sur CovoitGo${name ? `, ${name}` : ''} !`,
-      intro: `${zone ? `${zone} est ouvert` : 'Ton quartier est ouvert'} : ton accès est prêt. Publie ton premier trajet ou trouve quelqu’un sur ta route.`,
-      rows: zone ? [['Ton quartier', zone]] : [],
-      cta: 'Ouvrir CovoitGo',
-      note: 'Installe l’appli et active les notifications : tu ne rateras aucune demande.',
-      unsub,
-      reason,
-    });
-  }
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: FROM, to: [to], reply_to: REPLY_TO, subject, html,
-      headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-    }),
-  });
-  if (!res.ok) {
-    console.error('resend', res.status);
+  const d = {
+    name: String(me?.display_name ?? '').split(' ')[0],
+    zone: l?.zone?.name as string | undefined,
+    rank: l?.rank ?? undefined,
+    count: l?.zone ? Number(l.zone.count) || 0 : undefined,
+    goal: l?.zone ? Number(l.zone.goal) || undefined : undefined,
+    code: l?.code ?? '',
+    invites: l?.goal ?? 3,
+    rewardCap: l?.reward_cap ?? 1500,
+  };
+  const mail = kind === 'waitlist' ? waitlistMail(d, unsub) : accessMail(d, unsub);
+  if (!(await deliver(to, mail, token, `notif-${id}`))) {
+    // Échec d'envoi : on libère la notification pour permettre un nouvel essai.
+    await supabase.from('notifications').update({ emailed_at: null }).eq('id', id);
     return 'send-failed';
   }
   return 'sent';
@@ -135,21 +87,22 @@ async function sendForNotification(id: number): Promise<string> {
   const { data: user } = await supabase.auth.admin.getUserById(n.user_id);
   const to = user?.user?.email;
   if (!to) return 'no-email';
-  if (launch) return sendLaunch(n.kind, n.user_id, to, `${SELF_URL}?unsubscribe=${prefs.token}`);
+  if (launch) return sendLaunch(n.id, n.kind, n.user_id, to, prefs.token);
 
   const { data: m } = await supabase.from('matches').select('trip_id,request_id,driver_id,passenger_id,price_cents,fee_cents').eq('id', n.match_id).single();
   if (!m) return 'no-match';
   const driver = n.role === 'driver';
-  const [{ data: trip }, { data: request }, { data: me }, { data: other }] = await Promise.all([
+  const [{ data: trip }, { data: request }, { data: me }, { data: other }, { data: earned }] = await Promise.all([
     supabase.from('trips').select('window_start,cost_share_cents').eq('id', m.trip_id).single(),
     supabase.from('requests').select('origin_label,dest_label,window_start,seats').eq('id', m.request_id).single(),
     supabase.from('profiles').select('display_name,points').eq('id', n.user_id).single(),
     supabase.from('profiles').select('display_name').eq('id', driver ? m.passenger_id : m.driver_id).single(),
+    supabase.from('points_ledger').select('delta').eq('user_id', n.user_id).eq('match_id', n.match_id),
   ]);
   if (!trip || !request || !me || !other) return 'incomplete';
 
   const meet = new Date(trip.window_start) > new Date(request.window_start) ? trip.window_start : request.window_start;
-  const who = other.display_name;
+  const who = String(other.display_name ?? '').split(' ')[0] || 'ton covoitureur';
   const rows: [string, string][] = [
     ['Trajet', `${request.origin_label} → ${request.dest_label}`],
     [n.kind === 'accepted' ? 'Rendez-vous' : 'Date', when(meet)],
@@ -159,54 +112,20 @@ async function sendForNotification(id: number): Promise<string> {
   // Prix figé à la mise en relation (portion du passager) ; à défaut, prix du trajet complet.
   // Le conducteur voit ce qu'il reçoit, frais de service déduits.
   const price = (m.price_cents ?? trip.cost_share_cents) - (driver ? (m.fee_cents ?? 0) : 0);
-  if (price > 0) rows.push([driver ? 'Tu reçois' : 'À payer', (price / 100).toFixed(2).replace('.', ',') + ' €']);
+  if (price > 0) rows.push([driver ? 'Tu reçois' : 'À payer', (price / 100).toFixed(2).replace('.', ',') + '\u00a0€']);
 
-  const unsub = `${SELF_URL}?unsubscribe=${prefs.token}`;
-  let subject: string;
-  let html: string;
-  if (n.kind === 'accepted') {
-    subject = `Trajet confirmé avec ${who}`;
-    html = layout({
-      preview: `${request.origin_label} → ${request.dest_label}, ${when(meet)}`,
-      title: `C'est confirmé, ${me.display_name} !`,
-      intro: driver ? `${who} voyage avec toi. Voici le récapitulatif.` : `${who} t'emmène. Voici le récapitulatif.`,
-      rows,
-      cta: 'Voir mon trajet',
-      note: driver
-        ? `Le téléphone de ${who} est disponible dans l'appli jusqu'à la fin du trajet.`
-        : `Le téléphone de ${who} et son véhicule sont disponibles dans l'appli jusqu'à la fin du trajet.`,
-      unsub,
-    });
-  } else {
-    rows.push(['Points gagnés', `+${driver ? 15 : 10} (total : ${me.points})`]);
-    subject = `Trajet terminé : merci ${me.display_name} !`;
-    html = layout({
-      preview: `Récapitulatif de ton trajet avec ${who}`,
-      title: 'Trajet terminé, bravo !',
-      intro: `Merci d'avoir covoituré avec ${who}. Voici le récapitulatif de ton trajet.`,
-      rows,
-      cta: `Noter ${who}`,
-      note: 'Ton avis aide toute la communauté : il prend dix secondes.',
-      unsub,
-    });
-  }
-
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: FROM,
-      to: [to],
-      reply_to: REPLY_TO,
-      subject,
-      html,
-      headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-    }),
-  });
-  if (!res.ok) {
+  const unsub = `${APP_URL}?unsubscribe=${prefs.token}`;
+  const t: Trip = {
+    driver, who, rows, matchId: n.match_id, points: me.points,
+    gained: (earned ?? []).reduce((sum: number, r: { delta: number }) => sum + r.delta, 0),
+    first: String(me.display_name ?? '').split(' ')[0],
+    route: `${request.origin_label} → ${request.dest_label}`,
+    meet: when(meet),
+  };
+  const mail = n.kind === 'accepted' ? acceptedMail(t, unsub) : completedMail(t, unsub);
+  if (!(await deliver(to, mail, prefs.token, `notif-${id}`))) {
     // Échec d'envoi : on libère la notification pour permettre un nouvel essai.
     await supabase.from('notifications').update({ emailed_at: null }).eq('id', id);
-    console.error('resend', res.status, await res.text());
     return 'send-failed';
   }
   return 'sent';
@@ -214,6 +133,8 @@ async function sendForNotification(id: number): Promise<string> {
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+  // Crochet Supabase Auth (codes de connexion) : requête signée selon Standard Webhooks.
+  if (req.method === 'POST' && req.headers.has('webhook-signature')) return handleAuthHook(req, RESEND_API_KEY);
 
   const token = new URL(req.url).searchParams.get('unsubscribe');
   if (token !== null) {

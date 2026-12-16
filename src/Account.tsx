@@ -93,7 +93,7 @@ export function Account({ notify }: { notify: Notify }) {
             disabled={busy || !newEmail.includes('@') || newEmail.trim() === email}
             onClick={() =>
               run(
-                () => supabase.auth.updateUser({ email: newEmail.trim() }),
+                () => supabase.auth.updateUser({ email: newEmail.trim() }, { emailRedirectTo: window.location.origin + window.location.pathname }),
                 () => {
                   setPending(newEmail.trim());
                   notify('Code envoyé à la nouvelle adresse');

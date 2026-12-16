@@ -79,6 +79,8 @@ export function Launch({ onLogin }: { onLogin: () => void }) {
       email: email.trim(),
       options: {
         shouldCreateUser: true,
+        // L'adresse de retour sert aussi à reconnaître l'appli dans l'e-mail du code (projet partagé avec BeeCook).
+        emailRedirectTo: window.location.origin + window.location.pathname,
         // Voyage avec le compte : l'inscription se termine même si le code est ouvert dans un autre navigateur.
         data: { display_name: name.trim(), referral: referral(), zone_code: city.code, zone_name: city.name, launch_role: role },
       },
