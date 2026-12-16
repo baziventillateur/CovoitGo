@@ -285,7 +285,7 @@ export function Launch({ onLogin }: { onLogin: () => void }) {
 
       <ul className="perks">
         {[
-          ['💶', '15 km = 5,10 €', 'frais compris'],
+          ['💶', 'Frais : 0,35\u00a0€ + 5\u00a0%', 'le conducteur touche tout le prix'],
           ['🕐', 'Horaires souples', 'une plage, pas une heure fixe'],
           ['🔁', 'Aller-retour', 'publié une fois pour la semaine'],
           ['💳', 'Carte ou espèces', 'comme tu préfères'],

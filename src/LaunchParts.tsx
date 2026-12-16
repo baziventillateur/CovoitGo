@@ -314,7 +314,7 @@ export function Searching({ zone, info, onDone }: { zone: string; info: SearchIn
 // Aperçu de l'appli sur la page d'arrivée : les notifications qu'on reçoit, l'une après l'autre,
 // empilées comme sur un écran de téléphone. Exemples d'illustration (pas de vraies personnes).
 const PREVIEW: [string, string, string][] = [
-  ['🚗', 'Karim te propose une place', 'Argenteuil → Beauchamp · 7h40 · 4,55\u00a0€'],
+  ['🚗', 'Karim te propose une place', 'Argenteuil → Beauchamp · 7h40 · 8,25\u00a0€'],
   ['✅', 'Trajet confirmé', 'Karim passe te prendre à 7h42, devant la gare'],
   ['💬', 'Karim', 'J’arrive dans 3\u00a0min, voiture grise 👋'],
   ['🎁', 'Course offerte débloquée', '3 amis inscrits : jusqu’à 15\u00a0€ offerts sur ta prochaine course'],
