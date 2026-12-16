@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { supabase } from './supabase';
 import { and, launchPublic, launchZonePublic, referral, savePending, type City, type LaunchPublic, type Role, type ZoneHint } from './launch';
-import { CityPicker, RolePicker } from './LaunchParts';
+import { CityPicker, NotifPreview, RolePicker } from './LaunchParts';
 import { useInstall } from './install';
 import { InstallGuide } from './InstallGuide';
 import { SUPPORT_URL } from './Assistance';
@@ -206,6 +206,7 @@ export function Launch({ onLogin }: { onLogin: () => void }) {
         </span>
         <h1>Le covoiturage du quotidien, entre voisins.</h1>
         <p>On ouvre quartier par quartier : réserve ta place dans le tien 👇</p>
+        <NotifPreview />
         {big && (
           <div className="launch-stats">
             <span>
@@ -281,6 +282,21 @@ export function Launch({ onLogin }: { onLogin: () => void }) {
           <li>🎁 {stats?.goal ?? 3} proches inscrits avec ton lien : ta première course est offerte.</li>
         </ul>
       )}
+
+      <ul className="perks">
+        {[
+          ['💶', '15 km ≈ 4,50 €', 'frais compris'],
+          ['🕐', 'Horaires souples', 'une plage, pas une heure fixe'],
+          ['🔁', 'Aller-retour', 'publié une fois pour la semaine'],
+          ['💳', 'Carte ou espèces', 'comme tu préfères'],
+        ].map(([icon, title, sub]) => (
+          <li key={title}>
+            <span aria-hidden="true">{icon}</span>
+            <b>{title}</b>
+            <small>{sub}</small>
+          </li>
+        ))}
+      </ul>
 
       {installMode !== 'hidden' && (
         <button className="install-cta" onClick={() => setGuide(true)}>

@@ -1243,3 +1243,38 @@ nav button.active { color: var(--brand); }
 .filter-chip { margin-left: 0.4rem; font-size: 0.74rem; }
 .fold { justify-self: start; }
 .dialog button.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+/* Page d'arrivée : aperçu des notifications (pile façon écran de téléphone) */
+.notif-preview { margin: 0.15rem 0 0; display: grid; gap: 0.3rem; }
+.notif-preview figcaption { color: #475569; font-size: 0.78rem; font-weight: 700; }
+.notif-stack { position: relative; height: 4.55rem; }
+.notif { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 0.55rem; min-height: 3.6rem; padding: 0.5rem 0.65rem; border-radius: 16px; background: rgb(255 255 255 / 0.92); box-shadow: 0 1px 0 rgb(13 31 42 / 0.06), 0 14px 30px -16px rgb(13 31 42 / 0.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); z-index: 3; animation: notif-in 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) both; }
+.notif.ghost { z-index: 1; animation: none; background: rgb(255 255 255 / 0.6); box-shadow: 0 8px 20px -14px rgb(13 31 42 / 0.4); }
+.notif.g1 { top: 0.42rem; transform: scale(0.95); opacity: 0.85; z-index: 2; }
+.notif.g2 { top: 0.84rem; transform: scale(0.9); opacity: 0.55; }
+.notif-icon { flex: none; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 0.65rem; background: linear-gradient(160deg, color-mix(in srgb, var(--brand) 82%, #fff), var(--brand)); font-size: 1.1rem; box-shadow: 0 2px 0 var(--brand-dark); }
+.notif-text { min-width: 0; display: grid; line-height: 1.25; }
+.notif-app { color: #475569; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.01em; }
+.notif-app i { font-style: normal; font-weight: 500; float: right; }
+.notif-text b { font-size: 0.86rem; color: var(--ink); }
+.notif-text small { color: #475569; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notif-dots { display: flex; justify-content: center; gap: 0.3rem; }
+.notif-dots i { width: 0.35rem; height: 0.35rem; border-radius: 99px; background: rgb(13 31 42 / 0.18); transition: width 0.3s ease, background 0.3s ease; }
+.notif-dots i.on { width: 1rem; background: var(--brand); }
+@keyframes notif-in {
+  0% { opacity: 0; transform: translateY(-0.9rem) scale(0.97); }
+  70% { opacity: 1; transform: translateY(0.12rem) scale(1.005); }
+  100% { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .notif { animation: none; } }
+.perks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.perks li { display: grid; grid-template-columns: auto 1fr; column-gap: 0.45rem; align-items: center; padding: 0.5rem 0.6rem; border-radius: 13px; background: #fff; box-shadow: 0 1px 0 var(--line), 0 12px 22px -20px rgb(13 31 42 / 0.5); }
+.perks li > span { grid-row: span 2; font-size: 1.15rem; }
+.perks b { font-size: 0.84rem; line-height: 1.2; }
+.perks small { color: #475569; font-size: 0.76rem; line-height: 1.25; }
+.notif-text { flex: 1; }
+.notif-app { display: flex; justify-content: space-between; gap: 0.5rem; }
+.notif-app i { float: none; }
+.notif.g1 { top: 0.5rem; }
+.notif.g2 { top: 1rem; }
+.notif-stack { height: 4.75rem; }

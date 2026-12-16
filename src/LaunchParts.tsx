@@ -310,3 +310,48 @@ export function Searching({ zone, info, onDone }: { zone: string; info: SearchIn
     </div>
   );
 }
+
+// Aperçu de l'appli sur la page d'arrivée : les notifications qu'on reçoit, l'une après l'autre,
+// empilées comme sur un écran de téléphone. Exemples d'illustration (pas de vraies personnes).
+const PREVIEW: [string, string, string][] = [
+  ['🙋', 'Nouveau passager sur ta route', 'Sarah · Argenteuil → Beauchamp · 7h40 · 4 €'],
+  ['✅', 'Trajet confirmé', 'Karim passe te prendre à 7h42, devant la gare'],
+  ['💬', 'Karim', 'J’arrive dans 3 min, voiture grise 👋'],
+  ['🎁', 'Course offerte', '3 amis inscrits : ta prochaine course est pour nous'],
+];
+
+export function NotifPreview() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const t = window.setInterval(() => {
+      if (document.visibilityState === 'visible') setI((n) => (n + 1) % PREVIEW.length);
+    }, 3200);
+    return () => window.clearInterval(t);
+  }, []);
+  const [icon, title, body] = PREVIEW[i];
+  return (
+    <figure className="notif-preview">
+      <figcaption>📲 Sur ton téléphone, ça donne ça</figcaption>
+      <div className="notif-stack" aria-hidden="true">
+        <span className="notif ghost g2" />
+        <span className="notif ghost g1" />
+        <div className="notif" key={i}>
+          <span className="notif-icon">{icon}</span>
+          <span className="notif-text">
+            <span className="notif-app">
+              CovoitGo <i>maintenant</i>
+            </span>
+            <b>{title}</b>
+            <small>{body}</small>
+          </span>
+        </div>
+      </div>
+      <span className="notif-dots" aria-hidden="true">
+        {PREVIEW.map((_, n) => (
+          <i key={n} className={n === i ? 'on' : ''} />
+        ))}
+      </span>
+    </figure>
+  );
+}

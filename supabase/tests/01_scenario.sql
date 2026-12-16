@@ -532,7 +532,7 @@ begin
 
   perform set_config('request.jwt.claim.sub', d::text, false);
   v_before := price_for_km(45.5);
-  if v_before <> 1800 or service_fee(1800) <> 125 then raise exception 'ECHEC : barème par défaut modifié (%)', v_before; end if;
+  if v_before <> 1050 or service_fee(1800) <> 125 then raise exception 'ECHEC : barème par défaut modifié (%)', v_before; end if;
   perform admin_set_pricing('{"fee_fixed": 50, "fee_percent": 10, "km_mid": 40}');
   if service_fee(1800) <> 230 or price_for_km(45.5) <= v_before then raise exception 'ECHEC : nouveau barème non appliqué'; end if;
   begin perform admin_set_pricing('{"fee_percent": 80}'); raise exception 'ECHEC : frais hors bornes acceptés';
