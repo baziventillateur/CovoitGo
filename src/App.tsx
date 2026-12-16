@@ -14,6 +14,9 @@ import { Unsubscribe } from './Unsubscribe';
 import { ConfirmDialog } from './ConfirmDialog';
 import { enablePush, pushEnabled, pushSupported } from './push';
 import { Onboarding } from './Onboarding';
+import { Launch } from './Launch';
+import { Waiting } from './Waiting';
+import { launchPublic, launchStatus, type LaunchStatus } from './launch';
 import { haptic } from './feedback';
 import { playSound, soundFor, unlockSounds } from './sounds';
 
@@ -61,6 +64,10 @@ export default function App() {
   const [meName, setMeName] = useState('');
   // Premiers pas : étape atteinte, fin du parcours et mode choisi (gardés côté serveur).
   const [onb, setOnb] = useState<{ step: string | null; done: boolean; mode: Mode | null } | null>(null);
+  // Lancement quartier par quartier : accès de la personne connectée ; sans compte, page d'arrivée.
+  const [launch, setLaunch] = useState<LaunchStatus | 'open' | null>(null);
+  const [gatedPublic, setGatedPublic] = useState<boolean | null>(null);
+  const [showLogin, setShowLogin] = useState(false);
   const [stamp, setStamp] = useState<{ text: string; emoji: string } | null>(null);
   const [askSwitch, setAskSwitch] = useState<Mode | null>(null);
   const [flipTo, setFlipTo] = useState<Mode | null>(null);
@@ -168,6 +175,13 @@ export default function App() {
     }
   }
 
+  // Sans compte : l'accès par quartier décide de la page d'arrivée (inscription dans son quartier).
+  useEffect(() => {
+    launchPublic()
+      .then((p) => setGatedPublic(!!p?.gated))
+      .catch(() => setGatedPublic(false));
+  }, []);
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
@@ -239,6 +253,11 @@ export default function App() {
     lastNotifId.current = 0;
     loadNotifs();
     setOnb(null);
+    setLaunch(null);
+    // Si la lecture échoue, on ne bloque jamais l'entrée.
+    launchStatus()
+      .then((s) => setLaunch(s ?? 'open'))
+      .catch(() => setLaunch('open'));
     supabase
       .from('profiles')
       .select('display_name,onboarding_step,onboarding_done_at,preferred_mode')
@@ -289,14 +308,22 @@ export default function App() {
 
   if (unsubscribe) return <Unsubscribe token={unsubscribe} />;
   if (!ready) return <p className="muted center pad">Chargement…</p>;
-  if (!session || !uid) return <Auth />;
-  if (!onb) return <p className="muted center pad">Chargement…</p>;
+  if (!session || !uid) {
+    if (gatedPublic === null) return <p className="muted center pad">Chargement…</p>;
+    return gatedPublic && !showLogin ? <Launch onLogin={() => setShowLogin(true)} /> : <Auth codeFirst={gatedPublic} onJoin={gatedPublic ? () => setShowLogin(false) : undefined} />;
+  }
+  if (!onb || !launch) return <p className="muted center pad">Chargement…</p>;
+  if (launch !== 'open' && launch.gated && !launch.admitted) {
+    return <Waiting name={meName} initial={launch} onAdmitted={(s) => setLaunch(s)} />;
+  }
   if (!onb.done) {
     return (
       <Onboarding
         name={meName}
         initialStep={onb.step}
-        initialMode={mode ?? onb.mode}
+        initialMode={
+          mode ?? onb.mode ?? (launch !== 'open' && (launch.role === 'driver' || launch.role === 'passenger') ? launch.role : null)
+        }
         onFinish={(m, publish) => {
           setOnb({ step: 'done', done: true, mode: m });
           setModeState(m);

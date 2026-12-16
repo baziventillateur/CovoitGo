@@ -1,5 +1,7 @@
 \set ON_ERROR_STOP on
 \pset pager off
+-- Les comptes du scénario entrent directement (l'accès par quartier est testé à la fin).
+update launch_settings set gated = false;
 -- Utilisateurs : conducteur + 4 passagers
 insert into auth.users (id, raw_user_meta_data) values
  ('00000000-0000-0000-0000-000000000001', '{"display_name":"Émir (conducteur)"}'),
@@ -778,5 +780,96 @@ begin
   begin perform onboarding_save('pirate'); raise exception 'ECHEC : étape inconnue acceptée';
   exception when others then if sqlerrm not like 'Étape inconnue%' then raise exception 'ECHEC étape : %', sqlerrm; end if; end;
 end $$;
+
+-- Lancement quartier par quartier : porte, file, coupe-file par parrainage, course offerte, ouverture.
+reset role;
+update launch_settings set gated = true, referral_goal = 2;
+insert into auth.users (id, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-0000000000f1', '{"display_name":"Lina"}'),
+ ('00000000-0000-0000-0000-0000000000f2', '{"display_name":"Karim"}'),
+ ('00000000-0000-0000-0000-0000000000f3', '{"display_name":"Yanis"}'),
+ ('00000000-0000-0000-0000-0000000000f4', '{"display_name":"Sarah"}'),
+ ('00000000-0000-0000-0000-0000000000f5', '{"display_name":"Inès"}');
+insert into admins (user_id) values ('00000000-0000-0000-0000-0000000000f5');
+do $$
+declare a uuid := '00000000-0000-0000-0000-0000000000f1'; b uuid := '00000000-0000-0000-0000-0000000000f2';
+        c uuid := '00000000-0000-0000-0000-0000000000f3'; d uuid := '00000000-0000-0000-0000-0000000000f4';
+        adm uuid := '00000000-0000-0000-0000-0000000000f5';
+        s jsonb; code_b text; n int; v_trip uuid; v_req uuid; v_m uuid;
+begin
+  -- Les comptes d'avant gardent leur accès
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+  if not (launch_status() ->> 'admitted')::boolean then raise exception 'ECHEC : compte existant sans accès'; end if;
+
+  perform set_config('request.jwt.claim.sub', a::text, false);
+  if (launch_status() ->> 'admitted')::boolean then raise exception 'ECHEC : nouveau compte admis sans quartier ouvert'; end if;
+  begin perform publish_trip('Argenteuil', 2.2470, 48.9472, 'Cergy', 2.0760, 49.0360, now() + interval '1 hour', now() + interval '2 hours', 3, 0);
+    raise exception 'ECHEC : annonce avant ouverture';
+  exception when others then if sqlerrm not like 'CovoitGo n''est pas encore ouvert%' then raise exception 'ECHEC porte : %', sqlerrm; end if; end;
+  begin perform launch_join('pilote', '95018', 'Argenteuil'); raise exception 'ECHEC : rôle inconnu accepté';
+  exception when others then if sqlerrm like 'ECHEC%' then raise; end if; end;
+  s := launch_join('driver', '95018', 'Argenteuil');
+  if (s ->> 'rank')::int <> 1 or (s -> 'zone' ->> 'count')::int <> 1 or (s -> 'zone' ->> 'drivers')::int <> 1 then raise exception 'ECHEC rang : %', s; end if;
+  if not exists (select 1 from notifications where user_id = a and kind = 'waitlist') then raise exception 'ECHEC bienvenue dans la file'; end if;
+
+  perform set_config('request.jwt.claim.sub', b::text, false);
+  s := launch_join('passenger', '95018', 'Argenteuil', s ->> 'code');  -- invité par Lina
+  code_b := s ->> 'code';
+  if (s ->> 'rank')::int <> 2 then raise exception 'ECHEC rang 2 : %', s; end if;
+  -- Karim invite Yanis et Sarah : il passe devant Lina, et gagne sa course offerte (seuil 2)
+  perform set_config('request.jwt.claim.sub', c::text, false);
+  perform launch_join('passenger', '95018', 'Argenteuil', code_b);
+  perform set_config('request.jwt.claim.sub', d::text, false);
+  -- Sarah a ouvert le lien dans Facebook puis Safari : le code du parrain vient de son compte
+  perform set_config('request.jwt.claims', jsonb_build_object('user_metadata', jsonb_build_object('referral', code_b))::text, false);
+  perform launch_join('both', '95018', 'Argenteuil');
+  perform set_config('request.jwt.claims', '', false);
+  perform launch_join('both', '95018', 'Argenteuil', code_b);  -- deuxième fois : rien ne compte double
+  -- Chiffres publics d'un quartier (page d'arrivée)
+  s := launch_zone_public('95018');
+  if (s ->> 'count')::int <> 4 or (s ->> 'opened')::boolean or not (s ->> 'known')::boolean then raise exception 'ECHEC chiffres du quartier : %', s; end if;
+  s := launch_zone_public('75056');
+  if (s ->> 'known')::boolean or (s ->> 'count')::int <> 0 then raise exception 'ECHEC quartier inconnu : %', s; end if;
+  if launch_zone_public('xx') is not null then raise exception 'ECHEC code invalide'; end if;
+  perform set_config('request.jwt.claim.sub', b::text, false);
+  s := launch_status();
+  if (s ->> 'friends')::int <> 2 or not (s ->> 'reward')::boolean then raise exception 'ECHEC parrainage : %', s; end if;
+  if (s ->> 'rank')::int <> 1 then raise exception 'ECHEC coupe-file : %', s; end if;
+  if (select count(*) from notifications where user_id = b and kind = 'reward') <> 1 then raise exception 'ECHEC notification de course offerte'; end if;
+  -- Son propre code ne compte pas
+  perform set_config('request.jwt.claim.sub', a::text, false);
+  if (select referrer_id from launch_members where user_id = a) is not null then raise exception 'ECHEC : parrain inventé'; end if;
+
+  -- L'admin ouvre Argenteuil : tout le monde entre, et les suivants entrent dès l'inscription
+  perform set_config('request.jwt.claim.sub', a::text, false);
+  begin perform admin_launch_open('95018'); raise exception 'ECHEC : ouverture sans être admin';
+  exception when others then if sqlerrm not like 'Accès réservé%' then raise exception 'ECHEC droits admin : %', sqlerrm; end if; end;
+  perform set_config('request.jwt.claim.sub', adm::text, false);
+  if (admin_launch() -> 'kpi' ->> 'waiting')::int <> 4 then raise exception 'ECHEC tableau de bord lancement'; end if;
+  n := admin_launch_open('95018');
+  if n <> 4 or (select count(*) from notifications where kind = 'access' and user_id in (a, b, c, d)) <> 4 then raise exception 'ECHEC ouverture : %', n; end if;
+  s := launch_join('driver', '95018', 'Argenteuil');
+  if not (s ->> 'admitted')::boolean then raise exception 'ECHEC : quartier ouvert mais pas d''accès'; end if;
+
+  -- Course offerte : trajet payé par carte, offert jusqu'au plafond, rendu si le trajet est annulé
+  perform set_config('request.jwt.claim.sub', a::text, false);
+  v_trip := publish_trip('Argenteuil', 2.2470, 48.9472, 'Cergy', 2.0760, 49.0360, now() + interval '3 hours', now() + interval '5 hours', 3, 0);
+  perform set_config('request.jwt.claim.sub', b::text, false);
+  v_req := publish_request('Argenteuil', 2.2472, 48.9470, 'Cergy', 2.0765, 49.0362, now() + interval '3 hours', now() + interval '5 hours');
+  perform set_request_pay_method(v_req, 'card');
+  v_m := propose_match(v_trip, v_req);
+  perform set_config('request.jwt.claim.sub', a::text, false);
+  perform respond_match(v_m, true);
+  n := reward_for_match(v_m, b);
+  if n <= 0 or n > 1500 or n > (select price_cents from matches where id = v_m) then raise exception 'ECHEC montant offert : %', n; end if;
+  if reward_for_match(v_m, a) <> 0 then raise exception 'ECHEC : course offerte au conducteur'; end if;
+  if not reward_use(v_m, b, n) or reward_use(v_m, b, n) then raise exception 'ECHEC : course offerte utilisée deux fois'; end if;
+  perform match_mark_paid(v_m, 'offert');
+  perform cancel_match(v_m);
+  if match_refund_claim(v_m) is not null then raise exception 'ECHEC : remboursement Stripe d''un trajet offert'; end if;
+  if (select reward_used_at from launch_members where user_id = b) is not null then raise exception 'ECHEC : course offerte non rendue'; end if;
+end $$;
+update launch_settings set referral_goal = 3, gated = false;
+delete from admins where user_id = '00000000-0000-0000-0000-0000000000f5';
 
 \echo 'TOUS LES TESTS PASSENT'

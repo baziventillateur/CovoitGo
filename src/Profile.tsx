@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { launchStatus, type LaunchStatus } from './launch';
+import { InviteCard } from './LaunchParts';
 import { supabase } from './supabase';
 import { api, type Mode, type Notify } from './api';
 import { ReviewList, UserSheet } from './Reviews';
@@ -38,6 +40,11 @@ export function Profile({ uid, notify, mode, onSwitchMode, onReplay }: { uid: st
     pushEnabled().then(setPush).catch(() => {});
   }, []);
   const [viewUser, setViewUser] = useState<{ id: string; name: string } | null>(null);
+  // Invitation des proches (course offerte), pour tout le monde.
+  const [invite, setInvite] = useState<LaunchStatus | null>(null);
+  useEffect(() => {
+    launchStatus().then(setInvite).catch(() => {});
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -53,7 +60,7 @@ export function Profile({ uid, notify, mode, onSwitchMode, onReplay }: { uid: st
       if (v.data) setCar({ model: v.data.model, color: v.data.color ?? '', plate: v.data.plate });
       if (p.data) {
         setName(p.data.display_name);
-        setPoints(p.data.points);
+        setPoints(Number(p.data.points) || 0);
       }
       setPhone(pp.data?.phone ?? '');
       setBadges((b.data ?? []) as Badge[]);
@@ -98,6 +105,7 @@ export function Profile({ uid, notify, mode, onSwitchMode, onReplay }: { uid: st
         <small>Les points ne sont pas des euros : ils font monter ton niveau. Conducteur +15, passager +10 par trajet.</small>
       </div>
 
+      {invite && !invite.reward_used && <InviteCard s={invite} compact />}
       <h3 className="section">Mon mode</h3>
       <div className="card mode-card">
         <span className="mode-emoji">{mode === 'driver' ? '🚗' : '🙋'}</span>

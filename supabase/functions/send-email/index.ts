@@ -23,7 +23,10 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
-function layout(o: { preview: string; title: string; intro: string; rows: [string, string][]; cta: string; note: string; unsub: string }) {
+function layout(o: {
+  preview: string; title: string; intro: string; rows: [string, string][]; cta: string; note: string; unsub: string;
+  href?: string; reason?: string;
+}) {
   const rows = o.rows
     .map(
       ([k, v]) =>
@@ -41,14 +44,74 @@ function layout(o: { preview: string; title: string; intro: string; rows: [strin
 <h1 style="margin:0 0 8px;font-size:20px;color:#0f172a">${esc(o.title)}</h1>
 <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#334155">${esc(o.intro)}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border-radius:12px;padding:8px 16px">${rows}</table>
-<p style="margin:20px 0 8px;text-align:center"><a href="${APP_URL}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 22px;border-radius:10px">${esc(o.cta)}</a></p>
+<p style="margin:20px 0 8px;text-align:center"><a href="${esc(o.href ?? APP_URL)}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 22px;border-radius:10px">${esc(o.cta)}</a></p>
 <p style="margin:12px 0 0;font-size:13px;line-height:1.5;color:#64748b;text-align:center">${esc(o.note)}</p>
 </td></tr>
 <tr><td style="padding:16px 24px;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.6;color:#94a3b8;text-align:center">
-Tu reçois cet e-mail parce que tu as un compte CovoitGo et qu'un de tes trajets a évolué.<br>
+${esc(o.reason ?? "Tu reçois cet e-mail parce que tu as un compte CovoitGo et qu'un de tes trajets a évolué.")}<br>
 CovoitGo, un service PaceApp · <a href="mailto:${FOOTER_EMAIL}" style="color:#94a3b8">${FOOTER_EMAIL}</a><br>
 <a href="${o.unsub}" style="color:#94a3b8;text-decoration:underline">Ne plus recevoir ces e-mails</a>
 </td></tr></table></td></tr></table></body></html>`;
+}
+
+const euros = (c: number) => (c / 100).toFixed(2).replace('.', ',').replace(',00', '') + ' €';
+
+// Lancement quartier par quartier : place réservée (rang + lien d'invitation), puis quartier ouvert.
+async function sendLaunch(kind: string, userId: string, to: string, unsub: string): Promise<string> {
+  const [{ data: me }, { data: l }] = await Promise.all([
+    supabase.from('profiles').select('display_name').eq('id', userId).single(),
+    supabase.rpc('launch_for_email', { p_user: userId }),
+  ]);
+  const name = me?.display_name ?? '';
+  const zone = l?.zone?.name as string | undefined;
+  const reason = 'Tu reçois cet e-mail parce que tu t’es inscrit sur CovoitGo.';
+  let subject: string;
+  let html: string;
+  if (kind === 'waitlist') {
+    const link = `${APP_URL}?p=${encodeURIComponent(l?.code ?? '')}`;
+    const rows: [string, string][] = [];
+    if (zone) rows.push(['Ton quartier', zone]);
+    if (l?.rank) rows.push(['Ta place', `n° ${l.rank} dans la file`]);
+    if (l?.zone) rows.push(['Inscrits près de chez toi', `${l.zone.count} sur ${l.zone.goal} pour ouvrir`]);
+    rows.push(['Ton lien d’invitation', link]);
+    subject = zone ? `Ta place est réservée à ${zone}` : 'Ta place est réservée';
+    html = layout({
+      preview: 'CovoitGo fonctionne quartier par quartier : on te prévient dès que le tien ouvre.',
+      title: `C’est noté${name ? `, ${name}` : ''} !`,
+      intro: `CovoitGo fonctionne déjà, quartier par quartier. Ta place est réservée${zone ? ` à ${zone}` : ''} : on t’écrit dès que ton quartier ouvre.`,
+      rows,
+      cta: 'Inviter mes proches',
+      href: link,
+      note: `Invite ${l?.goal ?? 3} proches avec ton lien : ta première course est offerte (jusqu’à ${euros(l?.reward_cap ?? 1500)}), et chaque inscrit te fait passer devant.`,
+      unsub,
+      reason,
+    });
+  } else {
+    subject = zone ? `C’est ouvert à ${zone} !` : 'Ton accès CovoitGo est prêt';
+    html = layout({
+      preview: 'Ton accès CovoitGo est prêt : publie ton premier trajet.',
+      title: `Bienvenue sur CovoitGo${name ? `, ${name}` : ''} !`,
+      intro: `${zone ? `${zone} est ouvert` : 'Ton quartier est ouvert'} : ton accès est prêt. Publie ton premier trajet ou trouve quelqu’un sur ta route.`,
+      rows: zone ? [['Ton quartier', zone]] : [],
+      cta: 'Ouvrir CovoitGo',
+      note: 'Installe l’appli et active les notifications : tu ne rateras aucune demande.',
+      unsub,
+      reason,
+    });
+  }
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: FROM, to: [to], reply_to: REPLY_TO, subject, html,
+      headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    }),
+  });
+  if (!res.ok) {
+    console.error('resend', res.status);
+    return 'send-failed';
+  }
+  return 'sent';
 }
 
 async function sendForNotification(id: number): Promise<string> {
@@ -58,10 +121,12 @@ async function sendForNotification(id: number): Promise<string> {
     .update({ emailed_at: new Date().toISOString() })
     .eq('id', id)
     .is('emailed_at', null)
-    .in('kind', ['accepted', 'completed'])
+    .in('kind', ['accepted', 'completed', 'waitlist', 'access'])
     .select('id,user_id,role,kind,match_id')
     .maybeSingle();
-  if (!n || !n.match_id) return 'ignored';
+  if (!n) return 'ignored';
+  const launch = n.kind === 'waitlist' || n.kind === 'access';
+  if (!launch && !n.match_id) return 'ignored';
 
   await supabase.from('email_prefs').upsert({ user_id: n.user_id }, { onConflict: 'user_id', ignoreDuplicates: true });
   const { data: prefs } = await supabase.from('email_prefs').select('enabled,token').eq('user_id', n.user_id).single();
@@ -70,6 +135,7 @@ async function sendForNotification(id: number): Promise<string> {
   const { data: user } = await supabase.auth.admin.getUserById(n.user_id);
   const to = user?.user?.email;
   if (!to) return 'no-email';
+  if (launch) return sendLaunch(n.kind, n.user_id, to, `${SELF_URL}?unsubscribe=${prefs.token}`);
 
   const { data: m } = await supabase.from('matches').select('trip_id,request_id,driver_id,passenger_id,price_cents,fee_cents').eq('id', n.match_id).single();
   if (!m) return 'no-match';

@@ -160,6 +160,8 @@ Deno.serve(async (req) => {
       if (m.checkout_session_id) {
         const s = await stripe('GET', `checkout/sessions/${m.checkout_session_id}`);
         if (s.payment_status === 'paid') {
+          const offered = Number(s.metadata?.offered ?? 0);
+          if (offered > 0) await supabase.rpc('reward_use', { p_match_id: matchId, p_user: null, p_cents: offered });
           await supabase.rpc('match_mark_paid', { p_match_id: matchId, p_payment_intent: String(s.payment_intent ?? '') });
           return json({ ok: true, paid: true });
         }
@@ -169,19 +171,37 @@ Deno.serve(async (req) => {
 
       if (m.role !== 'passenger') return json({ ok: false, message: 'Seul le passager règle le trajet' });
       if (m.status !== 'accepted') return json({ ok: false, message: 'Ce trajet n’est pas confirmé' });
-      if (m.price_cents < 50) return json({ ok: false, message: 'Montant trop faible pour un paiement par carte' });
+      // Course offerte (parrainage) : tout ou partie du prix est pris en charge par CovoitGo.
+      const { data: reward } = await supabase.rpc('reward_for_match', { p_match_id: matchId, p_user: user.id });
+      let offered = Math.min(Math.max(0, Number(reward ?? 0)), m.price_cents);
+      // Stripe n'encaisse pas moins de 0,50 € : un reste plus petit est offert aussi.
+      if (offered > 0 && m.price_cents - offered < 50) offered = m.price_cents;
+      if (offered > 0 && offered >= m.price_cents) {
+        const { data: used } = await supabase.rpc('reward_use', { p_match_id: matchId, p_user: user.id, p_cents: offered });
+        if (used) {
+          await supabase.rpc('match_mark_paid', { p_match_id: matchId, p_payment_intent: 'offert' });
+          return json({ ok: true, paid: true, offered });
+        }
+        offered = 0;
+      }
+      const amount = m.price_cents - offered;
+      if (amount < 50) return json({ ok: false, message: 'Montant trop faible pour un paiement par carte' });
+      if (offered > 0) await supabase.rpc('reward_reserve', { p_match_id: matchId, p_user: user.id });
       const s = await stripe('POST', 'checkout/sessions', {
         mode: 'payment', locale: 'fr', client_reference_id: matchId, customer_email: user.email ?? '',
         success_url: `${APP_URL}?paiement=ok`, cancel_url: `${APP_URL}?paiement=annule`,
         'line_items[0][quantity]': '1',
         'line_items[0][price_data][currency]': 'eur',
-        'line_items[0][price_data][unit_amount]': String(m.price_cents),
+        'line_items[0][price_data][unit_amount]': String(amount),
         'line_items[0][price_data][product_data][name]': `Covoiturage ${m.from_label} → ${m.to_label}`.slice(0, 120),
+        ...(offered > 0
+          ? { 'line_items[0][price_data][product_data][description]': `Course offerte : ${(offered / 100).toFixed(2).replace('.', ',')} € pris en charge par CovoitGo` }
+          : {}),
         'payment_intent_data[statement_descriptor_suffix]': 'COVOITGO',
         'payment_intent_data[transfer_group]': `covoitgo-${matchId}`,
         'payment_intent_data[metadata][app]': 'covoitgo',
         'payment_intent_data[metadata][match_id]': matchId,
-        'metadata[app]': 'covoitgo', 'metadata[match_id]': matchId,
+        'metadata[app]': 'covoitgo', 'metadata[match_id]': matchId, 'metadata[offered]': String(offered),
       });
       await supabase.rpc('match_checkout_save', { p_match_id: matchId, p_session: s.id });
       return json({ ok: true, url: s.url });

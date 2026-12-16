@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { ago, euros } from './format';
 import { AdminUser } from './AdminUser';
+import { AdminLaunch } from './AdminLaunch';
 
-type Tab = 'vue' | 'clients' | 'activite' | 'argent' | 'reglages' | 'plus';
+type Tab = 'vue' | 'lancement' | 'clients' | 'activite' | 'argent' | 'reglages' | 'plus';
 type User = {
   user_id: string; name: string; email: string; created_at: string; last_seen_at: string | null;
   installed: boolean; trips: number; requests: number; completed: number; rating: number | null; wallet_cents: number;
@@ -106,7 +107,7 @@ export function Admin({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="chips admin-tabs">
-          {([['vue', 'Vue d’ensemble'], ['clients', 'Clients'], ['activite', 'Activité'], ['argent', 'Argent'], ['reglages', 'Réglages'], ['plus', 'À venir']] as [Tab, string][]).map(([t, l]) => (
+          {([['vue', 'Vue d’ensemble'], ['lancement', '🚀 Lancement'], ['clients', 'Clients'], ['activite', 'Activité'], ['argent', 'Argent'], ['reglages', 'Réglages'], ['plus', 'À venir']] as [Tab, string][]).map(([t, l]) => (
             <button key={t} className={tab === t ? 'chip on' : 'chip'} onClick={() => setTab(t)}>
               {l}
             </button>
@@ -153,6 +154,8 @@ export function Admin({ onClose }: { onClose: () => void }) {
             <small className="money-note">▮ inscriptions &nbsp; ▮ covoiturages terminés</small>
           </>
         )}
+
+        {tab === 'lancement' && <AdminLaunch onFiche={setFiche} />}
 
         {tab === 'clients' && (
           <>

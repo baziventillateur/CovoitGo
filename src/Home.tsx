@@ -10,6 +10,7 @@ import { Assistance } from './Assistance';
 import { Wallet } from './Wallet';
 import { Chat } from './Chat';
 import { SetupCard } from './SetupCard';
+import { launchStatus } from './launch';
 import { supabase } from './supabase';
 import { busyListings, dayLabel, groupOffers, listingOf, shownIds } from './offers';
 
@@ -50,6 +51,8 @@ export function Home({ mode, uid, meName, refreshKey, notify, celebrate, onChang
   // Messagerie : conversation ouverte et messages non lus par trajet confirmé.
   const [chatFor, setChatFor] = useState<string | null>(null);
   const [unread, setUnread] = useState<Record<string, number>>({});
+  // Course offerte (parrainage) disponible : affichée sur le bouton de paiement.
+  const [offered, setOffered] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -75,6 +78,11 @@ export function Home({ mode, uid, meName, refreshKey, notify, celebrate, onChang
       }
       setMatches(all.filter((m) => m.role === mode));
       if (all.some((m) => m.status === 'accepted')) api.unreadMessages().then(setUnread).catch(() => {});
+      if (!driver && all.some((m) => m.status === 'accepted' && m.pay_method === 'card' && !m.paid_at)) {
+        launchStatus()
+          .then((l) => setOffered(l && l.reward && !l.reward_used ? l.reward_cap : 0))
+          .catch(() => {});
+      }
       // Paiement par carte commencé : on vérifie chez Stripe s'il a abouti (retour de la page de paiement, ou appli rouverte).
       const waiting = all.filter((m) => m.role === mode && m.status === 'accepted' && m.pay_method === 'card' && !m.paid_at);
       if (waiting.length) {
@@ -236,6 +244,7 @@ export function Home({ mode, uid, meName, refreshKey, notify, celebrate, onChang
             onHelp={() => setHelpFor(m)}
             onMessage={() => setChatFor(m.id)}
             unread={chatFor === m.id ? 0 : unread[m.id] ?? 0}
+            offered={m.pay_method === 'card' ? offered : 0}
             meName={meName}
             onCancel={() =>
               setAsk({

@@ -17,10 +17,12 @@ type Props = {
   onMessage: () => void;
   unread: number;
   meName: string;
+  // Course offerte disponible (parrainage) : montant pris en charge, en centimes.
+  offered?: number;
 };
 
 // Carte d'un trajet accepté : étapes en direct, coordonnées, action suivante.
-export function MatchCard({ m, busy, onPay, onAdvance, onCancel, onUser, onHelp, onMessage, unread, meName }: Props) {
+export function MatchCard({ m, busy, onPay, onAdvance, onCancel, onUser, onHelp, onMessage, unread, meName, offered = 0 }: Props) {
   const driver = m.role === 'driver';
   const name = m.other_name;
   const unpaid = m.pay_method === 'card' && !m.paid_at;
@@ -137,7 +139,13 @@ export function MatchCard({ m, busy, onPay, onAdvance, onCancel, onUser, onHelp,
 
       {unpaid && !driver && (
         <button className="primary big" disabled={busy} onClick={onPay}>
-          💳 Payer {euros(m.price_cents ?? m.cost_share_cents)} par carte
+          {(() => {
+            const price = m.price_cents ?? m.cost_share_cents;
+            const gift = Math.min(offered, price);
+            if (gift > 0 && price - gift < 50) return '🎁 Valider ma course offerte';
+            if (gift > 0) return `💳 Payer ${euros(price - gift)} (🎁 ${euros(gift)} offerts)`;
+            return `💳 Payer ${euros(price)} par carte`;
+          })()}
         </button>
       )}
       {unpaid && driver && <small className="wait-pay">⏳ En attente du paiement de {name}. Tu pourras partir dès qu’il aura payé.</small>}

@@ -7,10 +7,12 @@ import { SUPPORT_URL } from './Assistance';
 type Step = 'in' | 'up' | 'forgot' | 'code';
 
 // Connexion classique par e-mail et mot de passe ; en secours, un code reçu par e-mail.
-export function Auth() {
+// codeFirst : pendant le lancement, les inscrits n'ont pas de mot de passe (inscription par code) :
+// on commence donc par le code, et le mot de passe reste accessible en petit.
+export function Auth({ onJoin, codeFirst }: { onJoin?: () => void; codeFirst?: boolean } = {}) {
   const { mode: installMode } = useInstall();
   const [guide, setGuide] = useState(false);
-  const [step, setStep] = useState<Step>('in');
+  const [step, setStep] = useState<Step>(codeFirst ? 'forgot' : 'in');
   const [codeFor, setCodeFor] = useState<'signup' | 'email'>('email');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -60,7 +62,7 @@ export function Auth() {
     } else {
       const { error } = await supabase.auth.verifyOtp({ email: mail, token: code.trim(), type: codeFor });
       if (error) setMessage('Code incorrect ou expiré.');
-      else if (codeFor === 'email') {
+      else if (codeFor === 'email' && !codeFirst) {
         try {
           sessionStorage.setItem('covoitgo-nouveau-mdp', '1');
         } catch {
@@ -114,7 +116,9 @@ export function Auth() {
                 </label>
               </>
             )}
-            {step === 'forgot' && <p>Indique ton e-mail : on t’envoie un code pour te connecter sans mot de passe.</p>}
+            {step === 'forgot' && (
+              <p>{codeFirst ? '📧 Indique ton e-mail : on t’envoie un code pour te connecter, sans mot de passe.' : 'Indique ton e-mail : on t’envoie un code pour te connecter sans mot de passe.'}</p>
+            )}
             <label>
               E-mail
               <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -135,7 +139,7 @@ export function Auth() {
           </>
         )}
         <button className="primary big" disabled={busy}>
-          {step === 'in' ? 'Se connecter' : step === 'up' ? 'Créer mon compte' : step === 'forgot' ? 'Recevoir un code' : 'Valider le code'}
+          {step === 'in' ? 'Se connecter' : step === 'up' ? 'Créer mon compte' : step === 'forgot' ? (codeFirst ? 'Recevoir mon code' : 'Recevoir un code') : 'Valider le code'}
         </button>
         {message && <p className="inline-msg">{message}</p>}
       </form>
@@ -145,14 +149,19 @@ export function Auth() {
           <button className="link" onClick={() => go('forgot')}>
             Mot de passe oublié ? Recevoir un code par e-mail
           </button>
-          <button className="link" onClick={() => go('up')}>
-            Pas encore de compte ? Inscris-toi
+          <button className="link" onClick={() => (onJoin ? onJoin() : go('up'))}>
+            Pas encore de compte ? {onJoin ? 'Réserve ta place dans ton quartier' : 'Inscris-toi'}
           </button>
         </>
       )}
       {step !== 'in' && (
         <button className="link" onClick={() => go('in')}>
-          Retour à la connexion
+          {codeFirst && step === 'forgot' ? 'J’ai un mot de passe' : 'Retour à la connexion'}
+        </button>
+      )}
+      {codeFirst && step === 'forgot' && onJoin && (
+        <button className="link" onClick={onJoin}>
+          Pas encore de compte ? Réserve ta place dans ton quartier
         </button>
       )}
       {installMode !== 'hidden' && (
