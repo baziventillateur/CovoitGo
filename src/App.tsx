@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Loading } from './Crash';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { feeConfig } from './format';
@@ -307,12 +308,12 @@ export default function App() {
   }, [uid]);
 
   if (unsubscribe) return <Unsubscribe token={unsubscribe} />;
-  if (!ready) return <p className="muted center pad">Chargement…</p>;
+  if (!ready) return <Loading />;
   if (!session || !uid) {
-    if (gatedPublic === null) return <p className="muted center pad">Chargement…</p>;
+    if (gatedPublic === null) return <Loading />;
     return gatedPublic && !showLogin ? <Launch onLogin={() => setShowLogin(true)} /> : <Auth codeFirst={gatedPublic} onJoin={gatedPublic ? () => setShowLogin(false) : undefined} />;
   }
-  if (!onb || !launch) return <p className="muted center pad">Chargement…</p>;
+  if (!onb || !launch) return <Loading />;
   if (launch !== 'open' && launch.gated && !launch.admitted) {
     return <Waiting name={meName} initial={launch} onAdmitted={(s) => setLaunch(s)} />;
   }

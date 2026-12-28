@@ -33,6 +33,7 @@
       #boot img { width: 68px; height: 68px; border-radius: 17px; box-shadow: 0 10px 24px rgba(15, 118, 110, 0.28); animation: boot-pulse 1.4s ease-in-out infinite; }
       #boot b { font-size: 20px; color: #0f766e; }
       #boot p { margin: 0; max-width: 260px; font-size: 14px; line-height: 20px; color: #475569; }
+      #boot button:disabled { opacity: 0.7; }
       #boot button { display: none; margin-top: 6px; padding: 11px 20px; border: 0; border-bottom: 3px solid #0a4f4a; border-radius: 12px; background: #0f766e; color: #fff; font: inherit; font-size: 15px; font-weight: 600; }
       #boot a { display: none; font-size: 13px; color: #0f766e; }
       #boot.stuck img { animation: none; }
@@ -54,17 +55,26 @@
             }).catch(function () {});
           } catch (e) {}
         }
-        function stuck(reason) {
+        function stuck(reason, slow) {
           if (window.__cgBooted) return;
           var b = document.getElementById('boot');
           if (!b || b.className === 'stuck') return;
           b.className = 'stuck';
-          b.querySelector('p').textContent = 'L’appli met trop de temps à s’ouvrir. Recharge-la : ça prend quelques secondes.';
+          b.querySelector('p').textContent = !navigator.onLine
+            ? 'Pas de connexion. Vérifie ton réseau puis réessaie.'
+            : slow ? 'L’appli met du temps à s’ouvrir. Recharge-la : ça prend quelques secondes.'
+            : 'L’appli n’a pas pu s’ouvrir. Recharge-la : ça prend quelques secondes.';
+          var btn = b.querySelector('button');
+          if (btn) btn.focus();
           log('boot', reason);
         }
         window.__cgLog = log;
         window.__cgReset = function () {
           var done = function () { location.reload(); };
+          var btn = document.querySelector('#boot button');
+          if (btn) { btn.disabled = true; btn.textContent = 'Rechargement…'; }
+          // Hors connexion, on garde la copie de l'appli : sans elle, rien ne s'afficherait.
+          if (!navigator.onLine) return done();
           try {
             var sw = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations() : Promise.resolve([]);
             sw.then(function (regs) { return Promise.all(regs.map(function (r) { return r.unregister(); })); })
@@ -73,11 +83,13 @@
               .then(done, done);
           } catch (e) { done(); }
         };
-        setTimeout(function () { stuck('délai dépassé (12 s)'); }, 12000);
+        setTimeout(function () { stuck('délai dépassé (12 s)', true); }, 12000);
         // Un fichier de l'appli introuvable : inutile d'attendre.
         window.addEventListener('error', function (e) {
           var t = e.target;
           if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) stuck('fichier introuvable : ' + (t.src || t.href));
+          // Erreur de l'appli avant son démarrage : inutile d'attendre non plus.
+          else if ((!t || t === window) && e.message) stuck('erreur : ' + e.message);
         }, true);
       })();
     </script>
@@ -87,9 +99,9 @@
       <div id="boot">
         <img src="/icon-192.png" alt="" width="68" height="68" />
         <b>CovoitGo</b>
-        <p>Ouverture…</p>
+        <p aria-live="polite">Ouverture…</p>
         <button type="button" onclick="window.__cgReset()">↻ Recharger l’appli</button>
-        <a href="/support.html">Besoin d’aide ?</a>
+        <a href="support.html">Besoin d’aide ?</a>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

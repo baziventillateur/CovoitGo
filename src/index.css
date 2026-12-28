@@ -1287,3 +1287,5 @@ nav button.active { color: var(--brand); }
 .crash h1 { margin: 0; font-size: 1.25rem; color: var(--ink); }
 .crash p { margin: 0 0 0.4rem; max-width: 18rem; color: var(--muted, #475569); font-size: 0.92rem; line-height: 1.4; }
 .crash .link { font-size: 0.85rem; }
+.loading-screen { display: grid; justify-items: center; gap: 0.6rem; }
+.loading-screen p { margin: 0; }

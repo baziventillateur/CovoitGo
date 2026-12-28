@@ -40,7 +40,9 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['icon.svg', 'icon-192.png', 'apple-touch-icon.png', 'favicon-v2.ico', 'favicon-v2.svg', 'favicon-v2-32.png', 'favicon-v2-16.png', 'push-sw.js'],
       // La page du support est une vraie page à part : le service worker ne doit pas la remplacer par l'appli.
-      workbox: { navigateFallbackDenylist: [/support\.html/], importScripts: ['push-sw.js'] },
+      // skipWaiting + clientsClaim : une nouvelle version prend la main tout de suite (sans eux, injectRegister: false
+      // la laisse « en attente » jusqu'à la fermeture complète de l'appli).
+      workbox: { navigateFallbackDenylist: [/support\.html/], importScripts: ['push-sw.js'], skipWaiting: true, clientsClaim: true },
       manifest: {
         name: 'CovoitGo by PaceApp',
         short_name: 'CovoitGo',
