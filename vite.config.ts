@@ -46,7 +46,7 @@ export default defineConfig({
         short_name: 'CovoitGo',
         description: 'Covoiturage du quotidien',
         theme_color: '#0f766e',
-        background_color: '#ffffff',
+        background_color: '#f1f5f9',
         display: 'standalone',
         start_url: base,
         scope: base,

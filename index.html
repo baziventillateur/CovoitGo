@@ -25,9 +25,73 @@
     <meta property="og:locale" content="fr_FR" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://covoitgo.paceapp.fr/partage.png" />
+    <!-- Écran d'ouverture affiché dès la première image, avant le chargement de l'appli :
+         jamais de page blanche, même sur un réseau lent. -->
+    <style>
+      html, body { margin: 0; background: #f1f5f9; }
+      #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: #f1f5f9; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      #boot img { width: 68px; height: 68px; border-radius: 17px; box-shadow: 0 10px 24px rgba(15, 118, 110, 0.28); animation: boot-pulse 1.4s ease-in-out infinite; }
+      #boot b { font-size: 20px; color: #0f766e; }
+      #boot p { margin: 0; max-width: 260px; font-size: 14px; line-height: 20px; color: #475569; }
+      #boot button { display: none; margin-top: 6px; padding: 11px 20px; border: 0; border-bottom: 3px solid #0a4f4a; border-radius: 12px; background: #0f766e; color: #fff; font: inherit; font-size: 15px; font-weight: 600; }
+      #boot a { display: none; font-size: 13px; color: #0f766e; }
+      #boot.stuck img { animation: none; }
+      #boot.stuck button, #boot.stuck a { display: inline-block; }
+      @keyframes boot-pulse { 50% { transform: scale(0.93); opacity: 0.8; } }
+      @media (prefers-reduced-motion: reduce) { #boot img { animation: none; } }
+    </style>
+    <script>
+      // Filet de sécurité : si l'appli ne démarre pas (fichier manquant, réseau coupé, vieille copie
+      // gardée par le téléphone), on propose de la recharger proprement au lieu d'un écran figé.
+      (function () {
+        var URL_API = '%VITE_SUPABASE_URL%', KEY = '%VITE_SUPABASE_ANON_KEY%';
+        function log(kind, message) {
+          try {
+            fetch(URL_API + '/rest/v1/rpc/log_client_error', {
+              method: 'POST', keepalive: true,
+              headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY },
+              body: JSON.stringify({ p: { kind: kind, message: String(message).slice(0, 500), url: location.href, ua: navigator.userAgent } })
+            }).catch(function () {});
+          } catch (e) {}
+        }
+        function stuck(reason) {
+          if (window.__cgBooted) return;
+          var b = document.getElementById('boot');
+          if (!b || b.className === 'stuck') return;
+          b.className = 'stuck';
+          b.querySelector('p').textContent = 'L’appli met trop de temps à s’ouvrir. Recharge-la : ça prend quelques secondes.';
+          log('boot', reason);
+        }
+        window.__cgLog = log;
+        window.__cgReset = function () {
+          var done = function () { location.reload(); };
+          try {
+            var sw = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations() : Promise.resolve([]);
+            sw.then(function (regs) { return Promise.all(regs.map(function (r) { return r.unregister(); })); })
+              .then(function () { return window.caches ? caches.keys() : []; })
+              .then(function (keys) { return Promise.all(keys.map(function (k) { return caches.delete(k); })); })
+              .then(done, done);
+          } catch (e) { done(); }
+        };
+        setTimeout(function () { stuck('délai dépassé (12 s)'); }, 12000);
+        // Un fichier de l'appli introuvable : inutile d'attendre.
+        window.addEventListener('error', function (e) {
+          var t = e.target;
+          if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) stuck('fichier introuvable : ' + (t.src || t.href));
+        }, true);
+      })();
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot">
+        <img src="/icon-192.png" alt="" width="68" height="68" />
+        <b>CovoitGo</b>
+        <p>Ouverture…</p>
+        <button type="button" onclick="window.__cgReset()">↻ Recharger l’appli</button>
+        <a href="/support.html">Besoin d’aide ?</a>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1280,3 +1280,10 @@ nav button.active { color: var(--brand); }
 .notif-stack { height: 4.75rem; }
 .notif-logo { flex: none; width: 2.3rem; height: 2.3rem; border-radius: 0.6rem; box-shadow: 0 1px 2px rgb(13 31 42 / 0.25); }
 .notif-app { font-size: 0.76rem; }
+
+/* Filet de sécurité : écran affiché si l'appli rencontre une erreur (au lieu d'une page blanche). */
+.crash { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 0.6rem; padding: 1.5rem; text-align: center; }
+.crash-icon { font-size: 2.4rem; }
+.crash h1 { margin: 0; font-size: 1.25rem; color: var(--ink); }
+.crash p { margin: 0 0 0.4rem; max-width: 18rem; color: var(--muted, #475569); font-size: 0.92rem; line-height: 1.4; }
+.crash .link { font-size: 0.85rem; }
